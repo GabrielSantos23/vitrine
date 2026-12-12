@@ -314,6 +314,14 @@ static void learnFrom(SGLyricsQuery *query, SGLyricsResult *result) {
 
 #pragma mark - the walk
 
+// A table that empties when full keeps the playing track's entry, as an SGLRU does.
+static void emptyKeepingPlaying(NSMutableDictionary *table) {
+    NSString *playing = SGLRUPlaying();
+    id keep = playing ? table[playing] : nil;
+    [table removeAllObjects];
+    if (keep) table[playing] = keep;
+}
+
 // Main queue only, except sg_missing, sg_credits and sg_spotifyHas. sg_credits is an SGLRU: past its limit the least
 // recently used goes. Not an NSCache, which iOS empties when Spotify goes to the background. sg_kept stays a
 // dictionary that empties when full, so a walk forgets its answers at a known point (harness/lyrics-walk relies on it).
@@ -474,7 +482,7 @@ static void finish(SGLyricsWalk *walk) {
     } else if (lyrics || (everyoneAsked && !failed) || merged.instrumental) {
         // With a pick whose request failed, the walk's answer is kept, but not as the pick's: it weighs
         // against Spotify's own lines as any walk's does, and the next walk asks the pick first again.
-        if (sg_kept.count >= kKeptTracks) [sg_kept removeAllObjects];
+        if (sg_kept.count >= kKeptTracks) emptyKeepingPlaying(sg_kept);
         sg_kept[trackID] = lyrics ?: NSNull.null;
         if (!lyrics) {
             @synchronized (sg_missing) { [sg_missing addObject:trackID]; }
@@ -726,7 +734,7 @@ void SGLyricsNoteSpotifyHas(NSString *trackID, BOOL has) {
         NSNumber *noted = sg_spotifyHas[trackID];
         if (noted && noted.boolValue == has) return;
         if (sg_spotifyHas.count >= kNotedTracks) {
-            [sg_spotifyHas removeAllObjects];
+            emptyKeepingPlaying(sg_spotifyHas);
             SGLyricsNotesEmptied();
         }
         sg_spotifyHas[trackID] = @(has);
@@ -834,7 +842,7 @@ void SGLyricsKeepChosen(NSString *trackID, SGLyricsResult *result) {
     }
     noteCredit(result);
     result.picked = YES;
-    if (sg_kept.count >= kKeptTracks) [sg_kept removeAllObjects];
+    if (sg_kept.count >= kKeptTracks) emptyKeepingPlaying(sg_kept);
     sg_kept[trackID] = result;
     @synchronized (sg_missing) { [sg_missing removeObject:trackID]; }
 }

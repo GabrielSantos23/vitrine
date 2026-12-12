@@ -38,4 +38,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setObject:(nullable ObjectType)object forKeyedSubscript:(KeyType)key;
 @end
 
+// The playing track's id (Spotify's id, or a local file's lyrics key), set when the player moves to a track. No table
+// lets go of a key that holds it for room: the playing song's lyrics, credit, meanings and Canvas stay while it plays.
+void SGLRUSetPlaying(NSString *_Nullable track);
+NSString *_Nullable SGLRUPlaying(void);
+
 NS_ASSUME_NONNULL_END

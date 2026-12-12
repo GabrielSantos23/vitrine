@@ -500,7 +500,7 @@ static NSString *idOf(SPTPlayerTrack *track) {
 }
 
 // Tracks come in from the player and from every list that reads their metadata. Past kSeenTracks the ones seen least
-// recently go, kSeenSlack at a time; the last track the player reported is spared (see the %ctor), since seen()
+// recently go, kSeenSlack at a time; the track playing stays (SGLRUSetPlaying in seen()), since seen()
 // remembers it only when it changes.
 static void remember(SPTPlayerTrack *track, NSString *trackID) {
     @synchronized (sg_seenTracks) { sg_seenTracks[trackID] = track; }
@@ -546,6 +546,7 @@ static void seen(SPTPlayerState *state) {
         trackID = idOf(track);
         if (!trackID || [trackID isEqualToString:sg_lastSeenID]) return;
         sg_lastSeenID = trackID;
+        SGLRUSetPlaying(trackID);
     }
     remember(track, trackID);
     prefetch(track, trackID, state);
@@ -638,8 +639,6 @@ static void askForPlaying(void) {
     }
     sg_seenTracks = [[SGLRU alloc] initWithLimit:kSeenTracks];
     sg_seenTracks.slack = kSeenSlack;
-    // Every store runs under @synchronized (sg_seenTracks) (remember), which also guards sg_lastSeenID.
-    sg_seenTracks.spare = ^BOOL(NSString *track, SPTPlayerTrack *player) { return [track isEqualToString:sg_lastSeenID]; };
     // The metadata hook remembers a track again only after SGLyricsNotesEmptied, so a batch let go must say so. Each
     // call makes every track's -metadata note rebuild, so it comes once per batch of kSeenSlack, not per track.
     sg_seenTracks.trimmed = ^{ SGLyricsNotesEmptied(); };

@@ -14,6 +14,28 @@
 @implementation SGLRUNode
 @end
 
+static os_unfair_lock sg_playingLock = OS_UNFAIR_LOCK_INIT;
+static NSString *sg_playing;
+
+void SGLRUSetPlaying(NSString *track) {
+    track = [track copy];
+    os_unfair_lock_lock(&sg_playingLock);
+    sg_playing = track;
+    os_unfair_lock_unlock(&sg_playingLock);
+}
+
+NSString *SGLRUPlaying(void) {
+    os_unfair_lock_lock(&sg_playingLock);
+    NSString *track = sg_playing;
+    os_unfair_lock_unlock(&sg_playingLock);
+    return track;
+}
+
+// Keys are the id itself, its URI (spotify:track:<id>) or the id with more after it (<id>|<language>|).
+static BOOL holdsPlaying(id key, NSString *playing) {
+    return playing && [key isKindOfClass:NSString.class] && [(NSString *)key containsString:playing];
+}
+
 @implementation SGLRU {
     NSMutableDictionary *_nodes;
     SGLRUNode *_head;                       // most recent
@@ -112,17 +134,18 @@ static void touch(SGLRU *self, SGLRUNode *node) {
     if (gone.count && _trimmed) _trimmed();
 }
 
-// Past the limit, lets go of the least recent keys `spare` does not keep, from the tail, until the table is down to
+// Past the limit, lets go of the least recent keys that neither hold the playing track nor `spare` keeps, from the tail, until the table is down to
 // `limit - slack`, and answers them. The new key, at the head, is never one of them. Under the lock: `spare` must
 // not use the table.
 - (NSMutableArray *)trim {
     if (_nodes.count <= _limit) return nil;
     NSUInteger target = _limit - MIN(_slack, _limit - 1);
     NSMutableArray *gone = nil;
+    NSString *playing = SGLRUPlaying();
     SGLRUNode *node = _tail;
     while (_nodes.count > target && node && node != _head) {
         SGLRUNode *before = node->prev;
-        if (!_spare || !_spare(node->key, node->object)) {
+        if (!holdsPlaying(node->key, playing) && (!_spare || !_spare(node->key, node->object))) {
             if (!gone) gone = [NSMutableArray arrayWithCapacity:1];
             [gone addObject:node];
             [_nodes removeObjectForKey:node->key];
