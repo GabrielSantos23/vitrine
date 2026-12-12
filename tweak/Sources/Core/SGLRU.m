@@ -109,14 +109,18 @@ static void touch(SGLRU *self, SGLRUNode *node) {
     os_unfair_lock_unlock(&_lock);
     // Told outside the lock, so the owner may use the table from `evicted`.
     if (_evicted) for (SGLRUNode *each in gone) _evicted(each->key, each->object);
+    if (gone.count && _trimmed) _trimmed();
 }
 
-// Lets go of the least recent keys `spare` does not keep, from the tail, until the table is back to its limit, and
-// answers them. The new key, at the head, is never one of them. Under the lock: `spare` must not use the table.
+// Past the limit, lets go of the least recent keys `spare` does not keep, from the tail, until the table is down to
+// `limit - slack`, and answers them. The new key, at the head, is never one of them. Under the lock: `spare` must
+// not use the table.
 - (NSMutableArray *)trim {
+    if (_nodes.count <= _limit) return nil;
+    NSUInteger target = _limit - MIN(_slack, _limit - 1);
     NSMutableArray *gone = nil;
     SGLRUNode *node = _tail;
-    while (_nodes.count > _limit && node && node != _head) {
+    while (_nodes.count > target && node && node != _head) {
         SGLRUNode *before = node->prev;
         if (!_spare || !_spare(node->key, node->object)) {
             if (!gone) gone = [NSMutableArray arrayWithCapacity:1];

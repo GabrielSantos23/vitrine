@@ -21,6 +21,8 @@
 
 static const NSUInteger kKeptTracks = 40;
 static const NSUInteger kSeenTracks = 200;
+// Seen tracks let go of together, so the metadata notes of every track are emptied once per batch, not per track.
+static const NSUInteger kSeenSlack = 50;
 // A track whose request was lost may be asked for again after this long, twice as long after each loss
 // in a row up to the most: soon enough for the song still playing, not so soon that a busy server is pressed.
 static const NSTimeInterval kRetryPause = 10, kRetryPauseMost = 60;
@@ -497,8 +499,9 @@ static NSString *idOf(SPTPlayerTrack *track) {
     return trackID;
 }
 
-// Tracks come in from the player and from every list that reads their metadata. Past kSeenTracks the one seen least
-// recently goes; the track playing is seen on every report, so it stays.
+// Tracks come in from the player and from every list that reads their metadata. Past kSeenTracks the ones seen least
+// recently go, kSeenSlack at a time; the last track the player reported is spared (see the %ctor), since seen()
+// remembers it only when it changes.
 static void remember(SPTPlayerTrack *track, NSString *trackID) {
     @synchronized (sg_seenTracks) { sg_seenTracks[trackID] = track; }
 }
@@ -634,8 +637,12 @@ static void askForPlaying(void) {
         return;
     }
     sg_seenTracks = [[SGLRU alloc] initWithLimit:kSeenTracks];
-    // The metadata hook remembers a track again only after SGLyricsNotesEmptied, so a track let go must say so.
-    sg_seenTracks.evicted = ^(NSString *track, SPTPlayerTrack *player) { SGLyricsNotesEmptied(); };
+    sg_seenTracks.slack = kSeenSlack;
+    // Every store runs under @synchronized (sg_seenTracks) (remember), which also guards sg_lastSeenID.
+    sg_seenTracks.spare = ^BOOL(NSString *track, SPTPlayerTrack *player) { return [track isEqualToString:sg_lastSeenID]; };
+    // The metadata hook remembers a track again only after SGLyricsNotesEmptied, so a batch let go must say so. Each
+    // call makes every track's -metadata note rebuild, so it comes once per batch of kSeenSlack, not per track.
+    sg_seenTracks.trimmed = ^{ SGLyricsNotesEmptied(); };
     sg_lyrics = [[SGLRU alloc] initWithLimit:kKeptTracks];
     sg_lyrics.spare = ^BOOL(NSString *track, NSArray<SGKaraokeLine *> *lines) {
         if ([sg_asking containsObject:track]) return YES;

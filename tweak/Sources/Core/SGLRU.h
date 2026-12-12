@@ -22,6 +22,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) BOOL (^spare)(KeyType key, ObjectType object);
 // Told of each key let go for room (not of removeObjectForKey: or removeAllObjects).
 @property (nonatomic, copy, nullable) void (^evicted)(KeyType key, ObjectType object);
+// Told once after a store let keys go for room, after `evicted` for each of them.
+@property (nonatomic, copy, nullable) void (^trimmed)(void);
+// Keys let go of together: past `limit`, a store trims the table down to `limit - slack`, so a table whose
+// owner pays for each trim (one `trimmed` for the batch) pays once per `slack + 1` new keys. 0, the default, trims
+// to `limit`. Set before the table is used.
+@property (nonatomic) NSUInteger slack;
 - (nullable ObjectType)objectForKey:(KeyType)key;
 - (nullable ObjectType)peekObjectForKey:(KeyType)key;
 - (void)setObject:(ObjectType)object forKey:(KeyType)key;
