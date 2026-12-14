@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.0.0-beta.23](https://github.com/My-Name-Is-Jeff/vitrine/compare/v1.0.0-beta.22...v1.0.0-beta.23) (2026-12-14)
+
+
+### Features
+
+* **bar:** Compact mini player, Next button, artwork shape and progress switches ([#272](https://github.com/My-Name-Is-Jeff/vitrine/issues/272)) ([cf85f19](https://github.com/My-Name-Is-Jeff/vitrine/commit/cf85f19a343023df44fb20da26b983638d6a7305))
+* **legacy:** offer Legacy Glass in the welcome tour ([#351](https://github.com/My-Name-Is-Jeff/vitrine/issues/351)) ([696632c](https://github.com/My-Name-Is-Jeff/vitrine/commit/696632c45eb27caec49123c6d9a054e4766231da))
+* **navbar:** Compact tab bar and auto-split Search circle ([#271](https://github.com/My-Name-Is-Jeff/vitrine/issues/271)) ([54a5cb1](https://github.com/My-Name-Is-Jeff/vitrine/commit/54a5cb129b0f0106f1e60edf53d68642c8a1119f))
+* **player:** keep lyrics open across minimize ([#273](https://github.com/My-Name-Is-Jeff/vitrine/issues/273)) ([04bff6c](https://github.com/My-Name-Is-Jeff/vitrine/commit/04bff6c37e843359966dd4349e93d605bad80d38))
+* remember recently visited Mod Settings results ([#388](https://github.com/My-Name-Is-Jeff/vitrine/issues/388)) ([42876bd](https://github.com/My-Name-Is-Jeff/vitrine/commit/42876bd29af7a2169b4e4f8dfe67d4ea2c8f2cc5))
+
+
+### Fixes
+
+* Karaoke works again when Spotify plays at 48 kHz ([#394](https://github.com/My-Name-Is-Jeff/vitrine/issues/394)) ([89d2422](https://github.com/My-Name-Is-Jeff/vitrine/commit/89d242278aeff6dff5b4a3b0d6565e1741ca3e1e))
+* **legacy:** glass the New Message share sheet ([#350](https://github.com/My-Name-Is-Jeff/vitrine/issues/350)) ([e981737](https://github.com/My-Name-Is-Jeff/vitrine/commit/e9817373b705b387562f6157326273dd5b97cd6a))
+* **legacy:** pin Mod Settings Back to the window safe area ([#367](https://github.com/My-Name-Is-Jeff/vitrine/issues/367)) ([d5f888c](https://github.com/My-Name-Is-Jeff/vitrine/commit/d5f888c648b3f9937917c33d95c71c40d0fcdb6c))
+* **legacy:** refresh the open Lyrics Source menu as tracks change ([#353](https://github.com/My-Name-Is-Jeff/vitrine/issues/353)) ([0d64c61](https://github.com/My-Name-Is-Jeff/vitrine/commit/0d64c613ed9104a2c900ffb978f3f6135f440bd6))
+* morph Queue glass between Edit and Close in both directions ([#347](https://github.com/My-Name-Is-Jeff/vitrine/issues/347)) ([2e49f10](https://github.com/My-Name-Is-Jeff/vitrine/commit/2e49f10b2e45f73f685db3a8f8ba71e5154ecf56))
+* sleep timer End of album stops on the album's last track, and ⌘←/⌘→ go to text fields ([#386](https://github.com/My-Name-Is-Jeff/vitrine/issues/386)) ([7f76dad](https://github.com/My-Name-Is-Jeff/vitrine/commit/7f76dad93979afdd36aa088a2d651986c66d2a24))
+
+
+### Performance
+
+* bound the per-track caches and drop the loaded play log in the background ([#387](https://github.com/My-Name-Is-Jeff/vitrine/issues/387)) ([cceb353](https://github.com/My-Name-Is-Jeff/vitrine/commit/cceb3530a195e9669c9d20c98708ffc114facc85))
+
 ## [1.0.0-beta.22](https://github.com/My-Name-Is-Jeff/vitrine/compare/v1.0.0-beta.21...v1.0.0-beta.22) (2026-12-11)
 
 
