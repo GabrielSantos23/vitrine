@@ -36,7 +36,7 @@ the CPU copy and the Neural Engine copy. Each check prints a line:
   the queue's last track): capped at 0, the lead held drains in twice its length with the mixer pulled at half speed,
   then the mixer is pulled as it plays; 12 s capped while separating spends none of the 8 s budget; lifted, the lead
   is built again; switched off with a cap of 1 s, the lead kept drains to it; every frame plays in order throughout;
-- 48 kHz, without the model (the rate Spotify 9.2.4 and later hand Sing on an iPhone): the lead is reported in 48000 frames a second,
+- 48 kHz, without the model (the rate Spotify 9.2.4 and later hand Sing on an iPhone, as read from 9.2.6's code; 44.1 kHz before): the lead is reported in 48000 frames a second,
   a 1 s cap holds 48000 frames, and each window, converted to 44.1 kHz for the model and its vocals back to 48, lines
   up with the song: the mix is a 440 Hz tone, the separator hands every window back whole as vocals and the vocals
   level is 0, so what plays must be the tone less itself, at least 50 dB down (a conversion a few hundred frames out
@@ -102,7 +102,7 @@ taken off before running on, it started at 5.39 s, 2.61 s early. The simulator h
 session's rate (read from Spotify 9.2.6's code, which sets its converter and mixer to the session's rate; not yet
 seen in a phone's log, and Sing at 48 kHz has not run on a phone). Sing.x tells the engine that rate (SGSingEngineSetRate; other rates play as they are, without Sing). At 48 kHz the engine's worker converts each 2 s window to
 44.1 kHz for the model, which was trained at 44.1, and converts the vocals back; the lead and every other time the engine reports
-in seconds count frames at the real rate. The model was scored three ways on the 50 test tracks of MUSDB18's 7 s previews
+in seconds count frames at the rate it is told. The model was scored three ways on the 50 test tracks of MUSDB18's 7 s previews
 (MUSDB18-7-STEMS.zip, zenodo.org/records/3270814). Each track was decoded to 44.1 and 48 kHz with ffmpeg's swr
 resampler (filter_size 256, phase_shift 12, cutoff 0.97), with the backing as the other three stems summed. The model
 ran on the CPU (the shipped `separator-ane.mlmodelc`, weights/weight.bin sha256 bb4a0eff, first 8 hex digits). Each way was
