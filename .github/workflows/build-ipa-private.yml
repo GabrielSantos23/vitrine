@@ -53,16 +53,35 @@ jobs:
           set -euo pipefail
 
           # gmake is not on this Intel image and brew has no bottles here,
-          # so build GNU make from source (tiny, seconds) with retries
-          for i in 1 2 3 4 5; do
-            if curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
-                 -o /tmp/make.tar.gz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz; then
+          # so build GNU make 4.4.1 from source (tiny, seconds). ftp.gnu.org is
+          # unreachable from the runner, so try HTTPS mirrors in order and
+          # verify the official sha256 before building. Bounded retries only.
+          MAKE_SHA256=dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3
+          MAKE_URLS="
+            https://ftpmirror.gnu.org/gnu/make/make-4.4.1.tar.gz
+            https://mirror.csclub.uwaterloo.ca/gnu/make/make-4.4.1.tar.gz
+            https://mirrors.ocf.berkeley.edu/gnu/make/make-4.4.1.tar.gz
+            https://gnu.mirror.constant.com/make/make-4.4.1.tar.gz
+          "
+          for url in $MAKE_URLS; do
+            for attempt in 1 2 3; do
+              if curl -fsSL --connect-timeout 10 --max-time 120 \
+                   --retry 2 --retry-delay 10 --retry-all-errors \
+                   -o /tmp/make.tar.gz "$url"; then
+                break
+              fi
+              [ "$attempt" = 3 ] && { echo "::warning::$url failed"; : > /tmp/make.failed; break; }
+              sleep $((attempt * 15))
+            done
+            if [ -f /tmp/make.tar.gz ] && echo "$MAKE_SHA256  /tmp/make.tar.gz" | shasum -a 256 -c --quiet; then
+              MAKE_OK=1
+              echo "got make from $url (sha256 verified)"
               break
             fi
-            [ "$i" = 5 ] && { echo "::error::could not download GNU make"; exit 1; }
-            echo "make download attempt $i failed; retrying in $((i * 20))s"
-            sleep $((i * 20))
+            rm -f /tmp/make.tar.gz
+            [ -f /tmp/make.failed ] && rm -f /tmp/make.failed
           done
+          [ "${MAKE_OK:-}" = 1 ] || { echo "::error::could not fetch GNU make from any mirror"; exit 1; }
           tar -xzf /tmp/make.tar.gz -C /tmp
           cd /tmp/make-4.4.1
           ./configure --prefix=/usr/local --without-guile >/dev/null
@@ -71,20 +90,24 @@ jobs:
           ln -sf /usr/local/bin/make /usr/local/bin/gmake
           gmake --version | head -1
 
-          # ldid: prebuilt binary, with retry/backoff against transient network errors
+          # ldid: prebuilt binary pinned to v2.1.5-procursus8, sha256 verified,
+          # with retry/backoff against transient network errors (bounded)
+          LDID_SHA256=d15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6
           mkdir -p /usr/local/bin
           for i in 1 2 3 4 5; do
-            if curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            if curl -fsSL --connect-timeout 10 --max-time 120 \
+                 --retry 5 --retry-delay 10 --retry-all-errors \
                  -o /usr/local/bin/ldid \
-                 https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64; then
+                 https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64; then
               break
             fi
             [ "$i" = 5 ] && { echo "::error::could not download ldid"; exit 1; }
             echo "ldid download attempt $i failed; retrying in $((i * 20))s"
             sleep $((i * 20))
           done
+          echo "$LDID_SHA256  /usr/local/bin/ldid" | shasum -a 256 -c --quiet \
+            || { echo "::error::ldid sha256 mismatch"; exit 1; }
           chmod +x /usr/local/bin/ldid
-          test -x /usr/local/bin/ldid || { echo "::error::ldid not executable"; exit 1; }
           ldid 2>&1 | head -1 || true
 
           # dpkg-deb shim delegating to Theos' dm.pl (dpkg-deb compatible flags).
