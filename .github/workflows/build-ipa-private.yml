@@ -26,7 +26,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
 
@@ -40,10 +40,61 @@ jobs:
           path: theos
           submodules: recursive
 
+      # macos-15-intel has no Homebrew bottles, so brew builds everything from
+      # source (flaky downloads) and parallel/second brew runs collide on
+      # /usr/local/var/homebrew/locks (EEXIST). Nothing here needs brew:
+      # - gmake ships with the runner image
+      # - ldid has an official prebuilt x86_64 binary
+      # - dpkg-deb is only a presence check in scripts/pipeline.sh; the actual
+      #   deb packaging is done by Theos' bundled dm.pl, which speaks dpkg-deb
+      #   flags, so a shim is enough and no brew dpkg is needed
       - name: Install tools
         run: |
-          brew install make dpkg ldid
+          set -euo pipefail
+
+          # gmake (preinstalled) — fail loudly if missing
+          command -v gmake >/dev/null || { echo "::error::gmake not on runner"; exit 1; }
+          gmake --version | head -1
+
+          # ldid: prebuilt binary, with retry/backoff against transient network errors
+          mkdir -p /usr/local/bin
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+                 -o /usr/local/bin/ldid \
+                 https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64; then
+              break
+            fi
+            [ "$i" = 5 ] && { echo "::error::could not download ldid"; exit 1; }
+            echo "ldid download attempt $i failed; retrying in $((i * 20))s"
+            sleep $((i * 20))
+          done
+          chmod +x /usr/local/bin/ldid
+          test -x /usr/local/bin/ldid || { echo "::error::ldid not executable"; exit 1; }
+          ldid 2>&1 | head -1 || true
+
+          # dpkg-deb shim delegating to Theos' dm.pl (dpkg-deb compatible flags).
+          # Fails loudly if Theos or dm.pl is missing so a silent fake never ships.
+          cat > /usr/local/bin/dpkg-deb <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          DM="${THEOS:?THEOS not set}/vendor/dm.pl/dm.pl"
+          [ -f "$DM" ] || { echo "dpkg-deb shim: dm.pl not found at $DM" >&2; exit 127; }
+          exec perl "$DM" "$@"
+          SH
+          chmod +x /usr/local/bin/dpkg-deb
+
+          # cyan (injection tool), via pip like the upstream workflow
           python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
+          command -v cyan >/dev/null || { echo "::error::cyan not installed"; exit 1; }
+
+      - name: Verify tools
+        run: |
+          set -euo pipefail
+          for t in gmake ldid dpkg-deb cyan; do
+            command -v "$t" >/dev/null || { echo "::error::$t missing before build"; exit 1; }
+          done
+          test -f "$THEOS/vendor/dm.pl/dm.pl" || { echo "::error::Theos dm.pl missing"; exit 1; }
+          echo "all tools present"
 
       - name: Download IPA from private host
         env:
@@ -57,7 +108,6 @@ jobs:
             application/zip|application/x-ios-app) ;;
             *) echo "::error::Not an IPA"; exit 1 ;;
           esac
-          rm -f /usr/local/bin/gh || true
 
       - run: make release PIXIE=${{ inputs.pixie && '1' || '0' }}
 
