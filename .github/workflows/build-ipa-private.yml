@@ -52,8 +52,23 @@ jobs:
         run: |
           set -euo pipefail
 
-          # gmake (preinstalled) — fail loudly if missing
-          command -v gmake >/dev/null || { echo "::error::gmake not on runner"; exit 1; }
+          # gmake is not on this Intel image and brew has no bottles here,
+          # so build GNU make from source (tiny, seconds) with retries
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+                 -o /tmp/make.tar.gz https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz; then
+              break
+            fi
+            [ "$i" = 5 ] && { echo "::error::could not download GNU make"; exit 1; }
+            echo "make download attempt $i failed; retrying in $((i * 20))s"
+            sleep $((i * 20))
+          done
+          tar -xzf /tmp/make.tar.gz -C /tmp
+          cd /tmp/make-4.4.1
+          ./configure --prefix=/usr/local --without-guile >/dev/null
+          make -j3 >/dev/null
+          make install >/dev/null
+          ln -sf /usr/local/bin/make /usr/local/bin/gmake
           gmake --version | head -1
 
           # ldid: prebuilt binary, with retry/backoff against transient network errors
@@ -90,7 +105,7 @@ jobs:
       - name: Verify tools
         run: |
           set -euo pipefail
-          for t in gmake ldid dpkg-deb cyan; do
+          for t in make gmake ldid dpkg-deb cyan; do
             command -v "$t" >/dev/null || { echo "::error::$t missing before build"; exit 1; }
           done
           test -f "$THEOS/vendor/dm.pl/dm.pl" || { echo "::error::Theos dm.pl missing"; exit 1; }
